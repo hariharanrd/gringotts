@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Edit3, Trash2, Tag, Calendar, DollarSign, Sparkles } from 'lucide-react';
+import { Search, Edit3, Trash2, Tag, Calendar, DollarSign, Sparkles, Filter } from 'lucide-react';
 import { Transaction } from '../types';
 
 interface GoblinQueryResultCardProps {
@@ -8,6 +8,7 @@ interface GoblinQueryResultCardProps {
   onOpenModal?: (tx: Transaction) => void;
   onSelectForUpdate?: (tx: Transaction) => void;
   onSelectForDelete?: (tx: Transaction) => void;
+  onApplyToTransactions?: () => void;
 }
 
 export const GoblinQueryResultCard: React.FC<GoblinQueryResultCardProps> = ({
@@ -15,7 +16,8 @@ export const GoblinQueryResultCard: React.FC<GoblinQueryResultCardProps> = ({
   filterSummary,
   onOpenModal,
   onSelectForUpdate,
-  onSelectForDelete
+  onSelectForDelete,
+  onApplyToTransactions
 }) => {
   const totalVal = transactions.reduce((sum, t) => sum + Number(t.value || 0), 0);
 
@@ -29,9 +31,21 @@ export const GoblinQueryResultCard: React.FC<GoblinQueryResultCardProps> = ({
             Vault Query Results
           </span>
         </div>
-        <span className="text-[10px] font-extrabold text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-full self-start sm:self-auto">
-          {transactions.length} Found • Total ₹{totalVal.toLocaleString()}
-        </span>
+        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          {onApplyToTransactions && (
+            <button
+              onClick={onApplyToTransactions}
+              className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 px-2 py-0.5 rounded-full transition-colors"
+              title="Apply these filters to the Transactions table"
+            >
+              <Filter className="w-2.5 h-2.5" />
+              Apply to Table
+            </button>
+          )}
+          <span className="text-[10px] font-extrabold text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-full">
+            {transactions.length} Found • Total ₹{totalVal.toLocaleString()}
+          </span>
+        </div>
       </div>
 
       {filterSummary && (

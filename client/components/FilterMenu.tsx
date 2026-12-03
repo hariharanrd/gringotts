@@ -872,24 +872,24 @@ export const FilterMenu: React.FC<FilterMenuProps> = ({ activeFilters, onApplyFi
                   <button
                     type="button"
                     onClick={() => addRuleToGroup([])}
-                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-bold text-cyan-600 bg-cyan-500/10 hover:bg-cyan-500/20 dark:text-cyan-400 rounded-xl transition-all uppercase tracking-widest active:scale-95"
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 py-2.5 px-2.5 sm:px-3 text-xs font-bold text-cyan-600 bg-cyan-500/10 hover:bg-cyan-500/20 dark:text-cyan-400 rounded-xl transition-all uppercase tracking-wider sm:tracking-widest active:scale-95 whitespace-nowrap"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Add Rule
+                    <Plus className="w-3.5 h-3.5 shrink-0" /> Add Rule
                   </button>
                   <button
                     type="button"
                     onClick={() => addSubGroup([])}
-                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-bold text-violet-600 bg-violet-500/10 hover:bg-violet-500/20 dark:text-violet-400 rounded-xl transition-all uppercase tracking-widest active:scale-95"
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 py-2.5 px-2.5 sm:px-3 text-xs font-bold text-violet-600 bg-violet-500/10 hover:bg-violet-500/20 dark:text-violet-400 rounded-xl transition-all uppercase tracking-wider sm:tracking-widest active:scale-95 whitespace-nowrap"
                   >
-                    <FolderPlus className="w-3.5 h-3.5" /> Add Group
+                    <FolderPlus className="w-3.5 h-3.5 shrink-0" /> Add Group
                   </button>
                   {tab && hasValidDraftRules && (
                     <button
                       type="button"
                       onClick={() => setIsSavingQf(true)}
-                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-bold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 dark:text-rose-400 rounded-xl transition-all uppercase tracking-widest active:scale-95 whitespace-nowrap"
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 py-2.5 px-2.5 sm:px-3 text-xs font-bold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 dark:text-rose-400 rounded-xl transition-all uppercase tracking-wider sm:tracking-widest active:scale-95 whitespace-nowrap"
                     >
-                      <FolderHeart className="w-3.5 h-3.5" /> Save Filter
+                      <FolderHeart className="w-3.5 h-3.5 shrink-0" /> Save Filter
                     </button>
                   )}
                 </div>

@@ -582,9 +582,12 @@ export interface ParsedTransaction {
 export type GoblinActionType = 'CREATE' | 'READ' | 'UPDATE' | 'DELETE' | 'CONVERSATIONAL';
 
 export interface ApiSearchCriteria {
-  field: string;
-  condition: string;
-  value: string;
+  type?: 'rule' | 'group';
+  operator?: 'AND' | 'OR';
+  children?: ApiSearchCriteria[];
+  field?: string;
+  condition?: string;
+  value?: string;
 }
 
 export interface TransactionSearchFilter {

@@ -31,6 +31,12 @@ import {
   TransactionSearchFilter
 } from '../types';
 import { useToast } from './ToastContext';
+import {
+  hasValidCriteriaNode,
+  findFirstRuleNode,
+  normalizeAiCriteriaToFilterTree,
+  APPLY_GOBLIN_FILTERS_EVENT
+} from '../services/goblinFilterUtils';
 
 interface AIChatPanelProps {
   isOpen: boolean;
@@ -242,7 +248,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
       const page = filter?.page || 1;
       const size = filter?.size || 10;
       const direction = filter?.direction || 'DESC';
-      const criteria = filter?.criteria || [];
+      const criteria = normalizeAiCriteriaToFilterTree({ criteria: filter?.criteria });
       const targetApi = (filter?.target_api || filter?.type || '').toUpperCase();
 
       let apiPromise: Promise<any>;
@@ -338,8 +344,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
           if (found) {
             actionPayload.target_transaction = found;
           } else {
-            const isCriteriaValid = (c: any) => c.condition === 'isEmpty' || c.condition === 'isNotEmpty' || (c.value && String(c.value).trim().length > 0);
-            const hasValidCriteria = actionPayload.search_filter?.criteria?.some(isCriteriaValid);
+            const hasValidCriteria = hasValidCriteriaNode(actionPayload.search_filter?.criteria);
             if (hasValidCriteria) {
               const queried = await executeReadQuery({
                 ...actionPayload.search_filter,
@@ -352,8 +357,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
             }
           }
         } else if (actionPayload.search_filter) {
-          const isCriteriaValid = (c: any) => c.condition === 'isEmpty' || c.condition === 'isNotEmpty' || (c.value && String(c.value).trim().length > 0);
-          const hasValidCriteria = actionPayload.search_filter?.criteria?.some(isCriteriaValid);
+          const hasValidCriteria = hasValidCriteriaNode(actionPayload.search_filter?.criteria);
           if (hasValidCriteria) {
             const queried = await executeReadQuery({
               ...actionPayload.search_filter,
@@ -369,7 +373,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
         if (!actionPayload.target_transaction) {
           actionPayload.action_type = 'CONVERSATIONAL';
           const verb = parseResult.actionPayload.action_type === 'DELETE' ? 'delete' : 'update';
-          const filterCriteria = actionPayload.search_filter?.criteria?.find((c: any) => c.condition === 'isEmpty' || c.condition === 'isNotEmpty' || (c.value && String(c.value).trim().length > 0));
+          const filterCriteria = findFirstRuleNode(actionPayload.search_filter?.criteria);
           const filterVal = filterCriteria?.condition === 'isEmpty'
             ? `${filterCriteria.field} is empty`
             : filterCriteria?.condition === 'isNotEmpty'
@@ -575,6 +579,20 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
                       onOpenModal={tx => handleOpenModalForTx(tx)}
                       onSelectForUpdate={tx => handlePrefillInput(`Update tx #${tx.id}: Change description to "${tx.description}", amount to ${tx.value}`)}
                       onSelectForDelete={tx => handlePrefillInput(`Delete tx #${tx.id}`)}
+                      onApplyToTransactions={
+                        hasValidCriteriaNode(msg.goblinAction?.search_filter?.criteria) ||
+                        (msg.goblinAction?.search_filter?.target_api && msg.goblinAction.search_filter.target_api !== 'TRANSACTION')
+                          ? () => {
+                              const nextFilters = normalizeAiCriteriaToFilterTree(msg.goblinAction?.search_filter);
+                              localStorage.setItem('gringotts_transaction_filters', JSON.stringify(nextFilters));
+                              window.dispatchEvent(new CustomEvent(APPLY_GOBLIN_FILTERS_EVENT, { detail: { filters: nextFilters } }));
+                              if (!window.location.pathname.startsWith('/transactions')) {
+                                navigate('/transactions');
+                              }
+                              showToast('Applied Goblin filters to Transactions!', 'success');
+                            }
+                          : undefined
+                      }
                     />
                   )}
 

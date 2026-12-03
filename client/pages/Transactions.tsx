@@ -32,6 +32,7 @@ import Pagination from '../components/Pagination';
 import { CustomSelect } from '../components/CustomSelect';
 import { TableSkeleton } from '../components/Skeleton';
 import { FilterMenu, FilterCriteria, FilterChips, FilterFieldDef } from '../components/FilterMenu';
+import { APPLY_GOBLIN_FILTERS_EVENT } from '../services/goblinFilterUtils';
 import { QuickFilterBar } from '../components/QuickFilterBar';
 import ConfirmationDialog from '../components/ConfirmationDialog';
 import CategoryIcon from '../components/CategoryIcon';
@@ -343,6 +344,18 @@ const Transactions: React.FC<TransactionsProps> = ({ onEdit, onAdd, refreshTrigg
     localStorage.setItem('gringotts_transaction_filters', value);
     personalizationSync.save('FILTERS', 'TRANSACTION', value);
   };
+
+  useEffect(() => {
+    const handleApplyGoblinFilters = (event: Event) => {
+      const customEvent = event as CustomEvent<{ filters?: FilterCriteria[] }>;
+      if (Array.isArray(customEvent.detail?.filters)) {
+        updateFilters(customEvent.detail.filters);
+        setCurrentPage(1);
+      }
+    };
+    window.addEventListener(APPLY_GOBLIN_FILTERS_EVENT, handleApplyGoblinFilters);
+    return () => window.removeEventListener(APPLY_GOBLIN_FILTERS_EVENT, handleApplyGoblinFilters);
+  }, []);
 
   // Click outside handlers
   useEffect(() => {
