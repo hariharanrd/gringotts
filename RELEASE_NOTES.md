@@ -1,5 +1,23 @@
 # 🚀 Release Notes
 
+## [December 3, 2026] Advanced Ledger Filtering: Negated Conditions, Expanded Fields & Nested AND/OR Groups
+
+This release upgrades Gringotts' transaction filtering engine with negation operators, full field coverage across all transaction attributes, and flexible **`AND` / `OR`** boolean logic with **nested condition groups**.
+
+### 🔍 New Filter Conditions (`not equals` & `not contains`)
+- **`not equals` (`ne`)**: Available for text, numeric, date, and dropdown/lookup fields (including Category, Sub-Category, Item, Credit Card, Payment Mode, Group, Goal, Loan, and Transaction Type).
+- **`not contains` (`notLike`)**: Case-insensitive exclusion matching for text fields such as Description, Notes, and Reference No.
+
+### 🧩 Expanded Filterable Fields
+- Added previously unexposed transaction attributes to the filter builder: **Type** (on the *All Transactions* tab), **Created Date**, **Reference No**, **Group**, **Investment Goal**, **Funding Loan**, **Repayment Loan**, **Loan Payment Type** (`EMI` / `Part Payment`), **Include in Budget**, **Created By** (`Manual` / `Scheduled`), and **Schedule ID**.
+
+### 🔗 Per-Rule `AND` / `OR` Toggles & Nested Condition Groups
+- **Individual `AND` / `OR` Connectors**: Clickable `AND` / `OR` pills between sibling rules let you build mixed expressions like `1 AND 2 OR 3` directly without creating groups (evaluated with standard `AND`-before-`OR` precedence).
+- **Nested Condition Groups**: Use **`+ Add Group`** (up to 3 levels deep in the UI) to build explicit parenthesized logic such as `1 AND (2 OR 3)` or `(1 AND 2) OR (3 AND 4)`.
+- **End-to-End Integration**: Nested expressions and per-rule operators are rendered in active **Filter Chips** (with individual chip removal), saved & matched in **Quick Filters**, previewed in **Settings**, and respected by **Calendar View** and **CSV/XLSX Exports** (keeping date-range bounds strictly intersected outside user `OR` rules).
+
+---
+
 ## [October 23, 2026] Sort by Created Time
 
 This release introduces the ability to sort transactions by created time in the ledger. Users can now sort transactions by created time in the ledger.
