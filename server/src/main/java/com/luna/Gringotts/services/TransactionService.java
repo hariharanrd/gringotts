@@ -245,32 +245,57 @@ public class TransactionService {
     }
 
     public Page<Transaction> getTransactions(List<SearchCriteria> filters, Pageable pageable) {
+        return getTransactions(filters, null, null, pageable);
+    }
+
+    public Page<Transaction> getTransactions(List<SearchCriteria> filters, java.time.LocalDate startDate, java.time.LocalDate endDate, Pageable pageable) {
         User user = iamService.getCurrentUser();
-        Specification<Transaction> spec = TransactionSpecification.forUser(user, filters);
+        Specification<Transaction> spec = TransactionSpecification.forUser(user, filters)
+                .and(TransactionSpecification.dateRangeSpecification(startDate, endDate));
         return transactionRepository.findAll(spec, pageable);
     }
 
     public Page<Expense> getExpenses(List<SearchCriteria> filters, Pageable pageable) {
+        return getExpenses(filters, null, null, pageable);
+    }
+
+    public Page<Expense> getExpenses(List<SearchCriteria> filters, java.time.LocalDate startDate, java.time.LocalDate endDate, Pageable pageable) {
         User user = iamService.getCurrentUser();
-        Specification<Expense> spec = TransactionSpecification.forUser(user, filters);
+        Specification<Expense> spec = TransactionSpecification.<Expense>forUser(user, filters)
+                .and(TransactionSpecification.dateRangeSpecification(startDate, endDate));
         return expenseRepository.findAll(spec, pageable);
     }
 
     public Page<Income> getIncomes(List<SearchCriteria> filters, Pageable pageable) {
+        return getIncomes(filters, null, null, pageable);
+    }
+
+    public Page<Income> getIncomes(List<SearchCriteria> filters, java.time.LocalDate startDate, java.time.LocalDate endDate, Pageable pageable) {
         User user = iamService.getCurrentUser();
-        Specification<Income> spec = TransactionSpecification.forUser(user, filters);
+        Specification<Income> spec = TransactionSpecification.<Income>forUser(user, filters)
+                .and(TransactionSpecification.dateRangeSpecification(startDate, endDate));
         return incomeRepository.findAll(spec, pageable);
     }
 
     public Page<Saving> getSavings(List<SearchCriteria> filters, Pageable pageable) {
+        return getSavings(filters, null, null, pageable);
+    }
+
+    public Page<Saving> getSavings(List<SearchCriteria> filters, java.time.LocalDate startDate, java.time.LocalDate endDate, Pageable pageable) {
         User user = iamService.getCurrentUser();
-        Specification<Saving> spec = TransactionSpecification.forUser(user, filters);
+        Specification<Saving> spec = TransactionSpecification.<Saving>forUser(user, filters)
+                .and(TransactionSpecification.dateRangeSpecification(startDate, endDate));
         return savingRepository.findAll(spec, pageable);
     }
 
     public Page<Revolving> getRevolvings(List<SearchCriteria> filters, Pageable pageable) {
+        return getRevolvings(filters, null, null, pageable);
+    }
+
+    public Page<Revolving> getRevolvings(List<SearchCriteria> filters, java.time.LocalDate startDate, java.time.LocalDate endDate, Pageable pageable) {
         User user = iamService.getCurrentUser();
-        Specification<Revolving> spec = TransactionSpecification.forUser(user, filters);
+        Specification<Revolving> spec = TransactionSpecification.<Revolving>forUser(user, filters)
+                .and(TransactionSpecification.dateRangeSpecification(startDate, endDate));
         return revolvingRepository.findAll(spec, pageable);
     }
 
@@ -296,18 +321,6 @@ public class TransactionService {
             String sortBy) {
         
         User user = iamService.getCurrentUser();
-        List<SearchCriteria> criteriaList = new ArrayList<>();
-        if (filters != null) {
-            criteriaList.addAll(filters);
-        }
-
-        if (startDate != null) {
-            criteriaList.add(new SearchCriteria("transactionTime", "ge", startDate.toString()));
-        }
-        if (endDate != null) {
-            criteriaList.add(new SearchCriteria("transactionTime", "le", endDate.toString() + "T23:59:59"));
-        }
-
         int pageNum = (page != null) ? page - 1 : 0;
         int pageSize = (size != null) ? size : 3000;
         String sortProperty = ("createdAt".equalsIgnoreCase(sortBy) || "created_at".equalsIgnoreCase(sortBy) || "createdTime".equalsIgnoreCase(sortBy))
@@ -317,19 +330,24 @@ public class TransactionService {
         Pageable pageable = PageRequest.of(pageNum, pageSize, Sort.by(sortDir, sortProperty, "id"));
 
         if ("expense".equalsIgnoreCase(type)) {
-            Specification<Expense> spec = TransactionSpecification.forUser(user, criteriaList);
+            Specification<Expense> spec = TransactionSpecification.<Expense>forUser(user, filters)
+                    .and(TransactionSpecification.dateRangeSpecification(startDate, endDate));
             return expenseRepository.findAll(spec, pageable).getContent().stream().map(t -> (Transaction) t).collect(Collectors.toList());
         } else if ("income".equalsIgnoreCase(type)) {
-            Specification<Income> spec = TransactionSpecification.forUser(user, criteriaList);
+            Specification<Income> spec = TransactionSpecification.<Income>forUser(user, filters)
+                    .and(TransactionSpecification.dateRangeSpecification(startDate, endDate));
             return incomeRepository.findAll(spec, pageable).getContent().stream().map(t -> (Transaction) t).collect(Collectors.toList());
         } else if ("saving".equalsIgnoreCase(type)) {
-            Specification<Saving> spec = TransactionSpecification.forUser(user, criteriaList);
+            Specification<Saving> spec = TransactionSpecification.<Saving>forUser(user, filters)
+                    .and(TransactionSpecification.dateRangeSpecification(startDate, endDate));
             return savingRepository.findAll(spec, pageable).getContent().stream().map(t -> (Transaction) t).collect(Collectors.toList());
         } else if ("revolving".equalsIgnoreCase(type)) {
-            Specification<Revolving> spec = TransactionSpecification.forUser(user, criteriaList);
+            Specification<Revolving> spec = TransactionSpecification.<Revolving>forUser(user, filters)
+                    .and(TransactionSpecification.dateRangeSpecification(startDate, endDate));
             return revolvingRepository.findAll(spec, pageable).getContent().stream().map(t -> (Transaction) t).collect(Collectors.toList());
         } else {
-            Specification<Transaction> spec = TransactionSpecification.forUser(user, criteriaList);
+            Specification<Transaction> spec = TransactionSpecification.<Transaction>forUser(user, filters)
+                    .and(TransactionSpecification.dateRangeSpecification(startDate, endDate));
             return transactionRepository.findAll(spec, pageable).getContent();
         }
     }

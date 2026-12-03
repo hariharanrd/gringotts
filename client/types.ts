@@ -446,18 +446,30 @@ export interface Loan {
   expense_item?: Item;
 }
 
+export interface FilterRule {
+  type?: 'rule';
+  field: string;
+  condition: string;
+  value: string;
+  label?: string;
+  operator?: 'AND' | 'OR';
+}
+
+export interface FilterGroup {
+  type: 'group';
+  operator?: 'AND' | 'OR';
+  children: FilterCriteria[];
+}
+
+export type FilterCriteria = FilterRule | FilterGroup;
+
 export interface QuickFilter {
   id: string;
   label: string;
   icon?: string;
   tab: string;
   isSystem: boolean;
-  filters: {
-    field: string;
-    condition: string;
-    value: string;
-    label?: string;
-  }[];
+  filters: FilterCriteria[];
 }
 
 export type ImportStrategy = 'CREATE_IF_MISSING' | 'STRICT';

@@ -1,5 +1,23 @@
 import { BASE_URL, fetchWithCredentials, handleResponse, handleResponseAndGetData, ResponseProps } from './common';
-import { Transaction, Expense, Income, Saving, Revolving, TransactionType, TimeRange, ReportingMode, ImportStrategy, ImportColumnMapping, ImportPreviewResult, ImportJob } from '../../types';
+import { Transaction, Expense, Income, Saving, Revolving, TransactionType, TimeRange, ReportingMode, ImportStrategy, ImportColumnMapping, ImportPreviewResult, ImportJob, FilterCriteria } from '../../types';
+
+const cleanFiltersForApi = (filters: FilterCriteria[]): any[] =>
+  filters.map((node, index) => {
+    const op = index > 0 && node.operator === 'OR' ? 'OR' : undefined;
+    if (node.type === 'group') {
+      return {
+        type: 'group',
+        ...(op ? { operator: op } : {}),
+        children: cleanFiltersForApi(node.children),
+      };
+    }
+    return {
+      field: node.field,
+      condition: node.condition,
+      value: node.value,
+      ...(op ? { operator: op } : {}),
+    };
+  });
 
 export const transactionsApi = {
   getSummary: async (range: TimeRange = TimeRange.LAST_30_DAYS, mode: ReportingMode = 'CONSUMPTION'): Promise<any> => {
@@ -12,7 +30,7 @@ export const transactionsApi = {
     type?: string;
     startDate?: string;
     endDate?: string;
-    filters?: { field: string; condition: string; value: string }[];
+    filters?: FilterCriteria[];
     page?: number;
     size?: number;
     direction?: 'ASC' | 'DESC';
@@ -27,7 +45,7 @@ export const transactionsApi = {
     if (params.direction) url += `&direction=${params.direction}`;
     if (params.sortBy) url += `&sortBy=${params.sortBy}`;
     if (params.filters && params.filters.length > 0) {
-      const cleanedFilters = params.filters.map(({ field, condition, value }) => ({ field, condition, value }));
+      const cleanedFilters = cleanFiltersForApi(params.filters);
       url += `&filters=${encodeURIComponent(JSON.stringify(cleanedFilters))}`;
     }
     const response = await fetchWithCredentials(url);
@@ -46,44 +64,54 @@ export const transactionsApi = {
     return response.blob();
   },
 
-  getTransactions: async (currentPage: number, filters?: { field: string, condition: string, value: string }[], direction: 'ASC' | 'DESC' = 'DESC', size: number = 10, sortBy: 'transactionTime' | 'createdAt' = 'transactionTime'): Promise<ResponseProps> => {
+  getTransactions: async (currentPage: number, filters?: FilterCriteria[], direction: 'ASC' | 'DESC' = 'DESC', size: number = 10, sortBy: 'transactionTime' | 'createdAt' = 'transactionTime', dateRange?: { startDate?: string; endDate?: string }): Promise<ResponseProps> => {
     let url = `${BASE_URL}/transactions?page=${currentPage}&direction=${direction}&size=${size}&sortBy=${sortBy}`;
-    if (filters && filters.length > 0) url += `&filters=${encodeURIComponent(JSON.stringify(filters))}`;
+    if (dateRange?.startDate) url += `&startDate=${encodeURIComponent(dateRange.startDate)}`;
+    if (dateRange?.endDate) url += `&endDate=${encodeURIComponent(dateRange.endDate)}`;
+    if (filters && filters.length > 0) url += `&filters=${encodeURIComponent(JSON.stringify(cleanFiltersForApi(filters)))}`;
     const response = await fetchWithCredentials(url);
     const data = await handleResponse(response);
     return data;
   },
 
-  getExpenses: async (currentPage: number, filters?: { field: string, condition: string, value: string }[], direction: 'ASC' | 'DESC' = 'DESC', size: number = 10, sortBy: 'transactionTime' | 'createdAt' = 'transactionTime'): Promise<ResponseProps> => {
+  getExpenses: async (currentPage: number, filters?: FilterCriteria[], direction: 'ASC' | 'DESC' = 'DESC', size: number = 10, sortBy: 'transactionTime' | 'createdAt' = 'transactionTime', dateRange?: { startDate?: string; endDate?: string }): Promise<ResponseProps> => {
     let url = `${BASE_URL}/expenses?page=${currentPage}&direction=${direction}&size=${size}&sortBy=${sortBy}`;
-    if (filters && filters.length > 0) url += `&filters=${encodeURIComponent(JSON.stringify(filters))}`;
+    if (dateRange?.startDate) url += `&startDate=${encodeURIComponent(dateRange.startDate)}`;
+    if (dateRange?.endDate) url += `&endDate=${encodeURIComponent(dateRange.endDate)}`;
+    if (filters && filters.length > 0) url += `&filters=${encodeURIComponent(JSON.stringify(cleanFiltersForApi(filters)))}`;
     const response = await fetchWithCredentials(url);
     const data = await handleResponse(response);
     data.data = data.data.map((expense: any) => ({ ...expense, type: TransactionType.EXPENSE }));
     return data;
   },
 
-  getIncomes: async (currentPage: number, filters?: { field: string, condition: string, value: string }[], direction: 'ASC' | 'DESC' = 'DESC', size: number = 10, sortBy: 'transactionTime' | 'createdAt' = 'transactionTime'): Promise<ResponseProps> => {
+  getIncomes: async (currentPage: number, filters?: FilterCriteria[], direction: 'ASC' | 'DESC' = 'DESC', size: number = 10, sortBy: 'transactionTime' | 'createdAt' = 'transactionTime', dateRange?: { startDate?: string; endDate?: string }): Promise<ResponseProps> => {
     let url = `${BASE_URL}/incomes?page=${currentPage}&direction=${direction}&size=${size}&sortBy=${sortBy}`;
-    if (filters && filters.length > 0) url += `&filters=${encodeURIComponent(JSON.stringify(filters))}`;
+    if (dateRange?.startDate) url += `&startDate=${encodeURIComponent(dateRange.startDate)}`;
+    if (dateRange?.endDate) url += `&endDate=${encodeURIComponent(dateRange.endDate)}`;
+    if (filters && filters.length > 0) url += `&filters=${encodeURIComponent(JSON.stringify(cleanFiltersForApi(filters)))}`;
     const response = await fetchWithCredentials(url);
     const data = await handleResponse(response);
     data.data = data.data.map((income: any) => ({ ...income, type: TransactionType.INCOME }));
     return data;
   },
 
-  getSavings: async (currentPage: number, filters?: { field: string, condition: string, value: string }[], direction: 'ASC' | 'DESC' = 'DESC', size: number = 10, sortBy: 'transactionTime' | 'createdAt' = 'transactionTime'): Promise<ResponseProps> => {
+  getSavings: async (currentPage: number, filters?: FilterCriteria[], direction: 'ASC' | 'DESC' = 'DESC', size: number = 10, sortBy: 'transactionTime' | 'createdAt' = 'transactionTime', dateRange?: { startDate?: string; endDate?: string }): Promise<ResponseProps> => {
     let url = `${BASE_URL}/savings?page=${currentPage}&direction=${direction}&size=${size}&sortBy=${sortBy}`;
-    if (filters && filters.length > 0) url += `&filters=${encodeURIComponent(JSON.stringify(filters))}`;
+    if (dateRange?.startDate) url += `&startDate=${encodeURIComponent(dateRange.startDate)}`;
+    if (dateRange?.endDate) url += `&endDate=${encodeURIComponent(dateRange.endDate)}`;
+    if (filters && filters.length > 0) url += `&filters=${encodeURIComponent(JSON.stringify(cleanFiltersForApi(filters)))}`;
     const response = await fetchWithCredentials(url);
     const data = await handleResponse(response);
     data.data = data.data.map((saving: any) => ({ ...saving, type: TransactionType.SAVING }));
     return data;
   },
 
-  getRevolvings: async (currentPage: number, filters?: { field: string, condition: string, value: string }[], direction: 'ASC' | 'DESC' = 'DESC', size: number = 10, sortBy: 'transactionTime' | 'createdAt' = 'transactionTime'): Promise<ResponseProps> => {
+  getRevolvings: async (currentPage: number, filters?: FilterCriteria[], direction: 'ASC' | 'DESC' = 'DESC', size: number = 10, sortBy: 'transactionTime' | 'createdAt' = 'transactionTime', dateRange?: { startDate?: string; endDate?: string }): Promise<ResponseProps> => {
     let url = `${BASE_URL}/revolvings?page=${currentPage}&direction=${direction}&size=${size}&sortBy=${sortBy}`;
-    if (filters && filters.length > 0) url += `&filters=${encodeURIComponent(JSON.stringify(filters))}`;
+    if (dateRange?.startDate) url += `&startDate=${encodeURIComponent(dateRange.startDate)}`;
+    if (dateRange?.endDate) url += `&endDate=${encodeURIComponent(dateRange.endDate)}`;
+    if (filters && filters.length > 0) url += `&filters=${encodeURIComponent(JSON.stringify(cleanFiltersForApi(filters)))}`;
     const response = await fetchWithCredentials(url);
     const data = await handleResponse(response);
     data.data = data.data.map((revolving: any) => ({ ...revolving, type: TransactionType.REVOLVING }));

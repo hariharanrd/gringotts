@@ -83,32 +83,27 @@ export const TransactionsCalendar: React.FC<TransactionsCalendarProps> = ({
         end = endOfWeek(currentDate);
       }
 
-      const dateFilters = [
-        { field: 'transaction_time', condition: 'ge', value: format(start, "yyyy-MM-dd'T'00:00:00") },
-        { field: 'transaction_time', condition: 'le', value: format(end, "yyyy-MM-dd'T'23:59:59") }
-      ];
-
-      const requestFilters = [
-        ...dateFilters,
-        ...filters
-      ];
+      const dateRange = {
+        startDate: format(start, 'yyyy-MM-dd'),
+        endDate: format(end, 'yyyy-MM-dd')
+      };
 
       let res;
       switch (currentTab) {
         case 'expense':
-          res = await api.getExpenses(1, requestFilters, 'DESC', 3000);
+          res = await api.getExpenses(1, filters, 'DESC', 3000, 'transactionTime', dateRange);
           break;
         case 'income':
-          res = await api.getIncomes(1, requestFilters, 'DESC', 3000);
+          res = await api.getIncomes(1, filters, 'DESC', 3000, 'transactionTime', dateRange);
           break;
         case 'saving':
-          res = await api.getSavings(1, requestFilters, 'DESC', 3000);
+          res = await api.getSavings(1, filters, 'DESC', 3000, 'transactionTime', dateRange);
           break;
         case 'revolving':
-          res = await api.getRevolvings(1, requestFilters, 'DESC', 3000);
+          res = await api.getRevolvings(1, filters, 'DESC', 3000, 'transactionTime', dateRange);
           break;
         default:
-          res = await api.getTransactions(1, requestFilters, 'DESC', 3000);
+          res = await api.getTransactions(1, filters, 'DESC', 3000, 'transactionTime', dateRange);
           break;
       }
       setTransactions(res.data);

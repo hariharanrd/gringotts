@@ -80,7 +80,7 @@ public class AIPromptConstants {
                         "criteria": [
                         {
                                 "field": "description" | "category.name" | "subCategory.name" | "item.name" | "value" | "transactionTime",
-                                "condition": "like" | "eq" | "gt" | "ge" | "lt" | "le",
+                                "condition": "like" | "notLike" | "eq" | "ne" | "gt" | "ge" | "lt" | "le",
                                 "value": "string"
                         }
                         ]

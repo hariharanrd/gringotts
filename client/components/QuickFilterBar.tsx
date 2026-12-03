@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, X, Sparkles, FolderHeart } from 'lucide-react';
 import { QuickFilter } from '../types';
-import { FilterCriteria } from './FilterMenu';
+import { FilterCriteria, isFilterGroup } from './FilterMenu';
 import { getSystemQuickFilters, loadUserQuickFilters, saveUserQuickFilters } from '../services/quickFilters';
 
 interface QuickFilterBarProps {
@@ -40,18 +40,26 @@ export const QuickFilterBar: React.FC<QuickFilterBarProps> = ({
 
   const systemFilters = getSystemQuickFilters(tab);
 
+  const areNodesEqual = (a: FilterCriteria, b: FilterCriteria, index: number): boolean => {
+    if (index > 0) {
+      const opA = a.operator === 'OR' ? 'OR' : 'AND';
+      const opB = b.operator === 'OR' ? 'OR' : 'AND';
+      if (opA !== opB) return false;
+    }
+    if (isFilterGroup(a) || isFilterGroup(b)) {
+      if (!isFilterGroup(a) || !isFilterGroup(b)) return false;
+      if (a.children.length !== b.children.length) return false;
+      return a.children.every((childA, idx) => areNodesEqual(childA, b.children[idx], idx));
+    }
+    if (a.field !== b.field || a.condition !== b.condition) return false;
+    if (a.condition === 'isEmpty' || a.condition === 'isNotEmpty') return true;
+    return a.value === b.value;
+  };
+
   // Helper to check if a quick filter is active
   const isQfActive = (qf: QuickFilter) => {
-    if (qf.filters.length === 0) return false;
-    // For date ranges (length > 1), check if all match
-    // For single conditions, check if present
-    return qf.filters.every(qfCond => 
-      activeFilters.some(actCond => {
-        if (actCond.field !== qfCond.field || actCond.condition !== qfCond.condition) return false;
-        if (qfCond.condition === 'isEmpty' || qfCond.condition === 'isNotEmpty') return true;
-        return actCond.value === qfCond.value;
-      })
-    ) && (activeFilters.length >= qf.filters.length);
+    if (qf.filters.length === 0 || activeFilters.length !== qf.filters.length) return false;
+    return qf.filters.every((qfNode, idx) => areNodesEqual(activeFilters[idx], qfNode, idx));
   };
 
   const handleApplyFilter = (qf: QuickFilter) => {

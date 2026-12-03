@@ -63,10 +63,27 @@ public class TransactionController {
             return new ArrayList<>();
         }
         try {
-            return objectMapper.readValue(filtersJson, new TypeReference<List<com.luna.Gringotts.records.SearchCriteria>>() {});
+            String trimmed = filtersJson.trim();
+            if (trimmed.startsWith("{")) {
+                com.luna.Gringotts.records.SearchCriteria rootGroup = objectMapper.readValue(
+                        trimmed, com.luna.Gringotts.records.SearchCriteria.class);
+                return rootGroup != null ? List.of(rootGroup) : new ArrayList<>();
+            }
+            return objectMapper.readValue(trimmed, new TypeReference<List<com.luna.Gringotts.records.SearchCriteria>>() {});
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Failed to parse filters: " + filtersJson, e);
             return new ArrayList<>();
+        }
+    }
+
+    private java.time.LocalDate parseOptionalDate(String dateStr) {
+        if (dateStr == null || dateStr.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return java.time.LocalDate.parse(dateStr.trim());
+        } catch (Exception e) {
+            return null;
         }
     }
     private Pageable createPageable(int page, int size, String direction, String sortBy) {
@@ -90,11 +107,14 @@ public class TransactionController {
             @RequestParam("page") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
             @RequestParam(value = "filters", required = false) String filtersJson,
+            @RequestParam(value = "startDate", required = false) String startDateStr,
+            @RequestParam(value = "endDate", required = false) String endDateStr,
             @RequestParam(value = "direction", defaultValue = "DESC") String direction,
             @RequestParam(value = "sortBy", defaultValue = "transactionTime") String sortBy) {
         Pageable pageable = createPageable(page, size, direction, sortBy);
         List<com.luna.Gringotts.records.SearchCriteria> filters = parseFilters(filtersJson);
-        Page<Transaction> result = transactionService.getTransactions(filters, pageable);
+        Page<Transaction> result = transactionService.getTransactions(
+                filters, parseOptionalDate(startDateStr), parseOptionalDate(endDateStr), pageable);
         HashMap<String, Object> map = new HashMap<>();
         map.put("data", result.getContent());
         map.put("total_count", result.getTotalElements());
@@ -161,11 +181,14 @@ public class TransactionController {
             @RequestParam("page") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
             @RequestParam(value = "filters", required = false) String filtersJson,
+            @RequestParam(value = "startDate", required = false) String startDateStr,
+            @RequestParam(value = "endDate", required = false) String endDateStr,
             @RequestParam(value = "direction", defaultValue = "DESC") String direction,
             @RequestParam(value = "sortBy", defaultValue = "transactionTime") String sortBy){
         Pageable pageable = createPageable(page, size, direction, sortBy);
         List<com.luna.Gringotts.records.SearchCriteria> filters = parseFilters(filtersJson);
-        Page<Expense> result = transactionService.getExpenses(filters, pageable);
+        Page<Expense> result = transactionService.getExpenses(
+                filters, parseOptionalDate(startDateStr), parseOptionalDate(endDateStr), pageable);
         HashMap<String,Object> map = new HashMap<>();
         map.put("data",result.getContent());
         map.put("total_count",result.getTotalElements());
@@ -219,11 +242,14 @@ public class TransactionController {
             @RequestParam("page") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
             @RequestParam(value = "filters", required = false) String filtersJson,
+            @RequestParam(value = "startDate", required = false) String startDateStr,
+            @RequestParam(value = "endDate", required = false) String endDateStr,
             @RequestParam(value = "direction", defaultValue = "DESC") String direction,
             @RequestParam(value = "sortBy", defaultValue = "transactionTime") String sortBy) {
         Pageable pageable = createPageable(page, size, direction, sortBy);
         List<com.luna.Gringotts.records.SearchCriteria> filters = parseFilters(filtersJson);
-        Page<Income> result = transactionService.getIncomes(filters, pageable);
+        Page<Income> result = transactionService.getIncomes(
+                filters, parseOptionalDate(startDateStr), parseOptionalDate(endDateStr), pageable);
         HashMap<String, Object> map = new HashMap<>();
         map.put("data", result.getContent());
         map.put("total_count", result.getTotalElements());
@@ -250,11 +276,14 @@ public class TransactionController {
             @RequestParam("page") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
             @RequestParam(value = "filters", required = false) String filtersJson,
+            @RequestParam(value = "startDate", required = false) String startDateStr,
+            @RequestParam(value = "endDate", required = false) String endDateStr,
             @RequestParam(value = "direction", defaultValue = "DESC") String direction,
             @RequestParam(value = "sortBy", defaultValue = "transactionTime") String sortBy) {
         Pageable pageable = createPageable(page, size, direction, sortBy);
         List<com.luna.Gringotts.records.SearchCriteria> filters = parseFilters(filtersJson);
-        Page<Saving> result = transactionService.getSavings(filters, pageable);
+        Page<Saving> result = transactionService.getSavings(
+                filters, parseOptionalDate(startDateStr), parseOptionalDate(endDateStr), pageable);
         HashMap<String, Object> map = new HashMap<>();
         map.put("data", result.getContent());
         map.put("total_count", result.getTotalElements());
@@ -281,11 +310,14 @@ public class TransactionController {
             @RequestParam("page") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
             @RequestParam(value = "filters", required = false) String filtersJson,
+            @RequestParam(value = "startDate", required = false) String startDateStr,
+            @RequestParam(value = "endDate", required = false) String endDateStr,
             @RequestParam(value = "direction", defaultValue = "DESC") String direction,
             @RequestParam(value = "sortBy", defaultValue = "transactionTime") String sortBy) {
         Pageable pageable = createPageable(page, size, direction, sortBy);
         List<com.luna.Gringotts.records.SearchCriteria> filters = parseFilters(filtersJson);
-        Page<Revolving> result = transactionService.getRevolvings(filters, pageable);
+        Page<Revolving> result = transactionService.getRevolvings(
+                filters, parseOptionalDate(startDateStr), parseOptionalDate(endDateStr), pageable);
         HashMap<String, Object> map = new HashMap<>();
         map.put("data", result.getContent());
         map.put("total_count", result.getTotalElements());
