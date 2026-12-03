@@ -193,16 +193,7 @@ public class GeminiService {
                             String criteriaJson = objectMapper.writeValueAsString(criteriaObj);
                             List<SearchCriteria> criteriaList = objectMapper.readValue(criteriaJson, new TypeReference<List<SearchCriteria>>() {});
                             
-                            for (SearchCriteria sc : criteriaList) {
-                                String cond = sc.getCondition() != null ? sc.getCondition().toLowerCase().replace("_", "") : "";
-                                if (cond.equals("isempty") || cond.equals("empty") || cond.equals("isnotempty") || cond.equals("notempty")) {
-                                    keywordSearched = sc.getField() + ":" + cond;
-                                    break;
-                                } else if (sc.getValue() != null && !sc.getValue().toString().trim().isEmpty()) {
-                                    keywordSearched = sc.getValue().toString().trim();
-                                    break;
-                                }
-                            }
+                            keywordSearched = extractFirstKeyword(criteriaList);
 
                             if (!keywordSearched.isEmpty()) {
                                 Pageable pageableOne = PageRequest.of(0, 1, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "transactionTime"));
@@ -253,6 +244,30 @@ public class GeminiService {
             errPayload.put("goblin_response", fallbackMsg);
             return new GeminiDTOs.AIChatResponse(fallbackMsg, errPayload);
         }
+    }
+
+    private String extractFirstKeyword(List<SearchCriteria> criteriaList) {
+        if (criteriaList == null) {
+            return "";
+        }
+        for (SearchCriteria sc : criteriaList) {
+            if (sc == null) continue;
+            if ("group".equalsIgnoreCase(sc.getType()) || sc.getChildren() != null) {
+                String nested = extractFirstKeyword(sc.getChildren());
+                if (!nested.isEmpty()) {
+                    return nested;
+                }
+                continue;
+            }
+            String cond = sc.getCondition() != null ? sc.getCondition().toLowerCase().replace("_", "") : "";
+            if (cond.equals("isempty") || cond.equals("empty") || cond.equals("isnotempty") || cond.equals("notempty")) {
+                return sc.getField() + ":" + cond;
+            }
+            if (sc.getValue() != null && !sc.getValue().trim().isEmpty()) {
+                return sc.getValue().trim();
+            }
+        }
+        return "";
     }
 
     private String callLLMApi(String inputPrompt) throws Exception {

@@ -446,18 +446,30 @@ export interface Loan {
   expense_item?: Item;
 }
 
+export interface FilterRule {
+  type?: 'rule';
+  field: string;
+  condition: string;
+  value: string;
+  label?: string;
+  operator?: 'AND' | 'OR';
+}
+
+export interface FilterGroup {
+  type: 'group';
+  operator?: 'AND' | 'OR';
+  children: FilterCriteria[];
+}
+
+export type FilterCriteria = FilterRule | FilterGroup;
+
 export interface QuickFilter {
   id: string;
   label: string;
   icon?: string;
   tab: string;
   isSystem: boolean;
-  filters: {
-    field: string;
-    condition: string;
-    value: string;
-    label?: string;
-  }[];
+  filters: FilterCriteria[];
 }
 
 export type ImportStrategy = 'CREATE_IF_MISSING' | 'STRICT';
@@ -570,9 +582,12 @@ export interface ParsedTransaction {
 export type GoblinActionType = 'CREATE' | 'READ' | 'UPDATE' | 'DELETE' | 'CONVERSATIONAL';
 
 export interface ApiSearchCriteria {
-  field: string;
-  condition: string;
-  value: string;
+  type?: 'rule' | 'group';
+  operator?: 'AND' | 'OR';
+  children?: ApiSearchCriteria[];
+  field?: string;
+  condition?: string;
+  value?: string;
 }
 
 export interface TransactionSearchFilter {

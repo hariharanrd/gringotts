@@ -31,7 +31,8 @@ import { useToast } from '../components/ToastContext';
 import Pagination from '../components/Pagination';
 import { CustomSelect } from '../components/CustomSelect';
 import { TableSkeleton } from '../components/Skeleton';
-import { FilterMenu, FilterCriteria, FilterChips } from '../components/FilterMenu';
+import { FilterMenu, FilterCriteria, FilterChips, FilterFieldDef } from '../components/FilterMenu';
+import { APPLY_GOBLIN_FILTERS_EVENT } from '../services/goblinFilterUtils';
 import { QuickFilterBar } from '../components/QuickFilterBar';
 import ConfirmationDialog from '../components/ConfirmationDialog';
 import CategoryIcon from '../components/CategoryIcon';
@@ -205,17 +206,15 @@ const Transactions: React.FC<TransactionsProps> = ({ onEdit, onAdd, refreshTrigg
 
   const fetchTransactions = async (page: number, currentFilters: FilterCriteria[] = []) => {
     setIsLoading(true);
-    // Strip label field as it's only for client-side display
-    const cleanedFilters = currentFilters.map(({ field, condition, value }) => ({ field, condition, value }));
 
     try {
       let response;
       switch (currentTab) {
-        case 'expense': response = await api.getExpenses(page, cleanedFilters, sortDirection, pageSize, sortBy); break;
-        case 'income': response = await api.getIncomes(page, cleanedFilters, sortDirection, pageSize, sortBy); break;
-        case 'saving': response = await api.getSavings(page, cleanedFilters, sortDirection, pageSize, sortBy); break;
-        case 'revolving': response = await api.getRevolvings(page, cleanedFilters, sortDirection, pageSize, sortBy); break;
-        default: response = await api.getTransactions(page, cleanedFilters, sortDirection, pageSize, sortBy); break;
+        case 'expense': response = await api.getExpenses(page, currentFilters, sortDirection, pageSize, sortBy); break;
+        case 'income': response = await api.getIncomes(page, currentFilters, sortDirection, pageSize, sortBy); break;
+        case 'saving': response = await api.getSavings(page, currentFilters, sortDirection, pageSize, sortBy); break;
+        case 'revolving': response = await api.getRevolvings(page, currentFilters, sortDirection, pageSize, sortBy); break;
+        default: response = await api.getTransactions(page, currentFilters, sortDirection, pageSize, sortBy); break;
       }
       setTransactions(response.data);
       setTotalPages(Math.ceil(response.total_count / pageSize));
@@ -345,6 +344,18 @@ const Transactions: React.FC<TransactionsProps> = ({ onEdit, onAdd, refreshTrigg
     localStorage.setItem('gringotts_transaction_filters', value);
     personalizationSync.save('FILTERS', 'TRANSACTION', value);
   };
+
+  useEffect(() => {
+    const handleApplyGoblinFilters = (event: Event) => {
+      const customEvent = event as CustomEvent<{ filters?: FilterCriteria[] }>;
+      if (Array.isArray(customEvent.detail?.filters)) {
+        updateFilters(customEvent.detail.filters);
+        setCurrentPage(1);
+      }
+    };
+    window.addEventListener(APPLY_GOBLIN_FILTERS_EVENT, handleApplyGoblinFilters);
+    return () => window.removeEventListener(APPLY_GOBLIN_FILTERS_EVENT, handleApplyGoblinFilters);
+  }, []);
 
   // Click outside handlers
   useEffect(() => {
@@ -559,11 +570,13 @@ const Transactions: React.FC<TransactionsProps> = ({ onEdit, onAdd, refreshTrigg
     return '';
   };
 
-  const getAvailableFields = () => {
-    const baseFields: { label: string; value: string; type: 'string' | 'number' | 'date' | 'boolean'; options?: { label: string, value: string }[]; fetchOptions?: (page: number, search?: string) => Promise<{ data: { label: string; value: string }[], hasMore: boolean }> }[] = [
+  const getAvailableFields = (): FilterFieldDef[] => {
+    const baseFields: FilterFieldDef[] = [
       { label: 'Date', value: 'transaction_time', type: 'date' },
+      { label: 'Created Date', value: 'createdAt', type: 'date' },
       { label: 'Description', value: 'description', type: 'string' },
       { label: 'Amount', value: 'value', type: 'number' },
+      { label: 'Reference No', value: 'referenceNo', type: 'string' },
       {
         label: 'Category', value: 'category.id', type: 'number',
         fetchOptions: async (page, search) => {
@@ -591,19 +604,89 @@ const Transactions: React.FC<TransactionsProps> = ({ onEdit, onAdd, refreshTrigg
       { label: 'Notes', value: 'notes', type: 'string' },
     ];
 
+    if (currentTab === 'all') {
+      baseFields.unshift({
+        label: 'Type', value: 'type', type: 'string',
+        options: [
+          { label: 'Expense', value: TransactionType.EXPENSE },
+          { label: 'Income', value: TransactionType.INCOME },
+          { label: 'Saving', value: TransactionType.SAVING },
+          { label: 'Revolving', value: TransactionType.REVOLVING },
+        ]
+      });
+    }
+
     baseFields.push({
       label: 'Payment Mode', value: 'payment_mode', type: 'string',
       options: PAYMENT_MODES
     });
     baseFields.push({
       label: 'Credit Card', value: 'credit_card.id', type: 'number',
-      fetchOptions: async (page, search) => {
+      fetchOptions: async (_page, search) => {
         const res = await api.getCreditCards();
         const data = res.data.map(c => ({ label: c.nickname, value: c.id!.toString() }));
         const filtered = search ? data.filter(d => d.label.toLowerCase().includes(search.toLowerCase())) : data;
         return { data: filtered, hasMore: false };
       }
     });
+    baseFields.push({
+      label: 'Group', value: 'group.id', type: 'number',
+      fetchOptions: async (_page, search) => {
+        const res = await api.getTransactionGroups();
+        const data = res.data.map(g => ({ label: g.name, value: g.id.toString() }));
+        const filtered = search ? data.filter(d => d.label.toLowerCase().includes(search.toLowerCase())) : data;
+        return { data: filtered, hasMore: false };
+      }
+    });
+    baseFields.push({
+      label: 'Investment Goal', value: 'funding_goal.id', type: 'number',
+      fetchOptions: async (_page, search) => {
+        const res = await api.getGoals();
+        const data = res.data.map(g => ({ label: g.name, value: g.id!.toString() }));
+        const filtered = search ? data.filter(d => d.label.toLowerCase().includes(search.toLowerCase())) : data;
+        return { data: filtered, hasMore: false };
+      }
+    });
+    baseFields.push({
+      label: 'Funding Loan', value: 'funding_loan.id', type: 'number',
+      fetchOptions: async (_page, search) => {
+        const res = await api.getLoans();
+        const data = res.data.map(l => ({ label: l.name, value: l.id!.toString() }));
+        const filtered = search ? data.filter(d => d.label.toLowerCase().includes(search.toLowerCase())) : data;
+        return { data: filtered, hasMore: false };
+      }
+    });
+    baseFields.push({
+      label: 'Repayment Loan', value: 'loan.id', type: 'number',
+      fetchOptions: async (_page, search) => {
+        const res = await api.getLoans();
+        const data = res.data.map(l => ({ label: l.name, value: l.id!.toString() }));
+        const filtered = search ? data.filter(d => d.label.toLowerCase().includes(search.toLowerCase())) : data;
+        return { data: filtered, hasMore: false };
+      }
+    });
+    baseFields.push({
+      label: 'Loan Payment Type', value: 'loan_payment_type', type: 'string',
+      options: [
+        { label: 'EMI', value: 'EMI' },
+        { label: 'Part Payment', value: 'PART_PAYMENT' },
+      ]
+    });
+    baseFields.push({
+      label: 'Include in Budget', value: 'include_in_budget', type: 'boolean',
+      options: [
+        { label: 'Yes', value: 'true' },
+        { label: 'No', value: 'false' },
+      ]
+    });
+    baseFields.push({
+      label: 'Created By', value: 'created_by', type: 'string',
+      options: [
+        { label: 'Manual (User)', value: 'USER' },
+        { label: 'Scheduled', value: 'SCHEDULE' },
+      ]
+    });
+    baseFields.push({ label: 'Schedule ID', value: 'schedule_id', type: 'number' });
     baseFields.push({
       label: 'Imported', value: 'imported', type: 'boolean',
       options: IMPORTED_OPTIONS
@@ -960,6 +1043,10 @@ const Transactions: React.FC<TransactionsProps> = ({ onEdit, onAdd, refreshTrigg
             availableFields={getAvailableFields()}
             onRemoveFilter={(idx) => {
               const newFilters = filters.filter((_, i) => i !== idx);
+              updateFilters(newFilters);
+              setCurrentPage(1);
+            }}
+            onUpdateFilters={(newFilters) => {
               updateFilters(newFilters);
               setCurrentPage(1);
             }}

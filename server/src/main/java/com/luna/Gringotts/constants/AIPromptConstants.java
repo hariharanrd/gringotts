@@ -31,8 +31,8 @@ public class AIPromptConstants {
                         * Populate the parent subcategory and category IDs/names accordingly.
                         * FOR READ/SEARCH FILTERS: In `search_filter.criteria`, set `field` STRICTLY to `"item.name"`, `condition`: `"like"`, `value`: `"<Exact Item Name>"`.
                         3. DESCRIPTION FIELD STRICTNESS:
-                        - DO NOT set `field: "description"` if the keyword matches a Category, SubCategory, or Item in {CSI_CATALOGUE}.
-                        - ONLY use `field: "description"` if the keyword does NOT exist anywhere in {CSI_CATALOGUE} (e.g., brand names like "Amazon", specific merchants, or random notes).
+                        - DO NOT set `field: "description"` if the keyword matches an exact Category, SubCategory, or Item in {CSI_CATALOGUE}.
+                        - ALWAYS use `field: "description"` for keywords that do NOT exist in {CSI_CATALOGUE} (e.g., brand names like "Amazon", merchants, or descriptive words like "Scheduled", "Weekly", "Rent"). Never map a non-catalogue word to `category.name`.
 
                         Today's Date: {TODAY_DATE}
 
@@ -79,9 +79,11 @@ public class AIPromptConstants {
                         "direction": "DESC" | "ASC",
                         "criteria": [
                         {
-                                "field": "description" | "category.name" | "subCategory.name" | "item.name" | "value" | "transactionTime",
-                                "condition": "like" | "eq" | "gt" | "ge" | "lt" | "le",
-                                "value": "string"
+                                "type": "rule",
+                                "operator": "AND" | "OR" (omit on the first item in a list),
+                                "field": "type" | "description" | "category.name" | "subCategory.name" | "item.name" | "payment_mode" | "value" | "transactionTime",
+                                "condition": "like" | "notLike" | "eq" | "ne" | "gt" | "ge" | "lt" | "le" | "isEmpty" | "isNotEmpty",
+                                "value": "string (omit or empty for isEmpty/isNotEmpty)"
                         }
                         ]
                         },
@@ -100,17 +102,37 @@ public class AIPromptConstants {
                         - page: 1
                         - size: Set exact number requested (e.g. for 'last 3 transactions' set size=3; default 10).
                         - direction: DESC (for latest/recent) or ASC (for oldest).
-                        - criteria: Array of JPA search conditions. Allowed field names: 'category.name', 'subCategory.name', 'item.name', 'description', 'value', 'transactionTime'. NEVER put meta phrases like 'last 3 transactions' or 'recent' in criteria!
+                        - criteria: Array of JPA search rules or nested groups.
+                          * Rule node: {"type": "rule", "operator": "AND" | "OR" (omit on first item), "field": "...", "condition": "...", "value": "..."}
+                          * Group node (for parenthesized OR/AND logic): {"type": "group", "operator": "AND" | "OR" (omit on first item), "children": [ ...rule or group nodes... ]}
+                          * Allowed field names: 'type' (values: EXPENSE, INCOME, SAVING, REVOLVING — NEVER use 'transaction_type'), 'description', 'category.name', 'subCategory.name', 'item.name', 'payment_mode' (e.g. UPI, CASH, CARD), 'value', 'transactionTime'.
+                          * Allowed conditions: 'like', 'notLike', 'eq', 'ne', 'gt', 'ge', 'lt', 'le', 'isEmpty', 'isNotEmpty'.
+                          * NEVER put meta phrases like 'last 3 transactions' or 'recent' in criteria!
                         - FOR UPDATE & DELETE: ONLY set target_transaction_id if an exact matching transaction ID exists in the Recent Vault Transactions Snapshot. If the target ID is not in the snapshot, set target_transaction_id to null AND populate search_filter criteria with the specific target keyword. DO NOT guess or invent random transaction IDs!
                         - OUT OF SCOPE & CONVERSATIONAL: If the user asks something beyond your capabilities as a Gringotts Bank Teller, set action_type='CONVERSATIONAL' and state supported tasks in character.
 
                         FEW-SHOT REFERENCE EXAMPLES:
                         User: "Show my Uber transactions" (Where Uber is a SubCategory under 'Transport')
                         JSON Criteria output:
-                        "criteria": [{"field": "subCategory.name", "condition": "like", "value": "Uber"}]
+                        "criteria": [{"type": "rule", "field": "subCategory.name", "condition": "like", "value": "Uber"}]
 
                         User: "List my Milk expenses" (Where Milk is an Item under 'Groceries')
                         JSON Criteria output:
-                        "criteria": [{"field": "item.name", "condition": "like", "value": "Milk"}]
+                        "criteria": [{"type": "rule", "field": "item.name", "condition": "like", "value": "Milk"}]
+
+                        User: "Filter transactions not containing Scheduled" (Where 'Scheduled' is NOT in {CSI_CATALOGUE})
+                        JSON Criteria output:
+                        "criteria": [{"type": "rule", "field": "description", "condition": "notLike", "value": "Scheduled"}]
+
+                        User: "Show me transactions where type is not Income and (payment mode is UPI or amount is greater than 200)"
+                        JSON Criteria output:
+                        "target_api": "TRANSACTION",
+                        "criteria": [
+                          {"type": "rule", "field": "type", "condition": "ne", "value": "INCOME"},
+                          {"type": "group", "operator": "AND", "children": [
+                            {"type": "rule", "field": "payment_mode", "condition": "eq", "value": "UPI"},
+                            {"type": "rule", "operator": "OR", "field": "value", "condition": "gt", "value": "200"}
+                          ]}
+                        ]
                     """;
 }

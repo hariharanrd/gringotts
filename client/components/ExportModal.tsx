@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { X, Info, FileSpreadsheet, FileText } from 'lucide-react';
 import { useToast } from './ToastContext';
 import { api } from '../services/api';
+import { FilterCriteria } from '../types';
 
 interface ExportModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentTab: string; // 'all' | 'expense' | 'income' | 'saving' | 'revolving'
-  activeFilters: { field: string; condition: string; value: string }[];
+  activeFilters: FilterCriteria[];
   currentPage: number;
   pageSize: number;
   sortDirection: 'ASC' | 'DESC';

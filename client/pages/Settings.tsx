@@ -1846,23 +1846,39 @@ const Settings: React.FC<SettingsProps> = ({ onProfileUpdate, onImportSuccess })
                           )}
 
                           {/* Condition Chips */}
-                          <div className="flex flex-wrap gap-1.5">
-                            {qf.filters.map((filter, index) => (
-                              <span
-                                key={index}
-                                className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-600 dark:text-slate-400 font-bold"
-                              >
-                                <span className="text-[8px] uppercase text-slate-400 mr-1">
-                                  {getFieldLabel(filter.field)}
-                                </span>
-                                <span className="text-[8px] lowercase text-slate-400 font-normal mr-1">
-                                  {getConditionLabel(filter.condition)}
-                                </span>
-                                <span className="text-cyan-600 dark:text-cyan-400 truncate max-w-[120px]">
-                                  "{filter.label || filter.value}"
-                                </span>
-                              </span>
-                            ))}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {(() => {
+                              const renderPreviewNodes = (nodes: typeof qf.filters): React.ReactNode =>
+                                nodes.map((filter, index) => (
+                                  <React.Fragment key={index}>
+                                    {index > 0 && (
+                                      <span className="text-[9px] font-black uppercase text-slate-400">
+                                        {filter.operator === 'OR' ? 'OR' : 'AND'}
+                                      </span>
+                                    )}
+                                    {filter.type === 'group' || ('children' in filter && Array.isArray(filter.children)) ? (
+                                      <span className="inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40">
+                                        <span className="text-[10px] font-bold text-slate-400">(</span>
+                                        {renderPreviewNodes((filter as any).children || [])}
+                                        <span className="text-[10px] font-bold text-slate-400">)</span>
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-600 dark:text-slate-400 font-bold">
+                                        <span className="text-[8px] uppercase text-slate-400 mr-1">
+                                          {getFieldLabel(filter.field)}
+                                        </span>
+                                        <span className="text-[8px] lowercase text-slate-400 font-normal mr-1">
+                                          {getConditionLabel(filter.condition)}
+                                        </span>
+                                        <span className="text-cyan-600 dark:text-cyan-400 truncate max-w-[120px]">
+                                          "{filter.label || filter.value}"
+                                        </span>
+                                      </span>
+                                    )}
+                                  </React.Fragment>
+                                ));
+                              return renderPreviewNodes(qf.filters);
+                            })()}
                           </div>
                         </div>
 
