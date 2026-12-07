@@ -4,6 +4,20 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      db:
+        description: 'Run database migrations'
+        type: boolean
+        default: true
+      server:
+        description: 'Deploy backend to Cloud Run'
+        type: boolean
+        default: true
+      client:
+        description: 'Deploy frontend to Firebase'
+        type: boolean
+        default: true
 
 jobs:
   changes:
@@ -14,7 +28,9 @@ jobs:
       db: ${{ steps.filter.outputs.db }}
     steps:
       - uses: actions/checkout@v4
+        if: github.event_name == 'push'
       - uses: dorny/paths-filter@v3
+        if: github.event_name == 'push'
         id: filter
         with:
           filters: |
@@ -28,7 +44,7 @@ jobs:
   db-push:
     name: Push Database Migrations
     needs: changes
-    if: ${{ needs.changes.outputs.db == 'true' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.db) || needs.changes.outputs.db == 'true' }}
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -39,7 +55,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v2
+        uses: supabase/setup-cli@v3
         with:
           version: latest
 
@@ -52,7 +68,7 @@ jobs:
   deploy-backend:
     name: Deploy Backend to Cloud Run
     needs: [changes, db-push]
-    if: ${{ always() && needs.changes.result == 'success' && (needs.db-push.result == 'success' || needs.db-push.result == 'skipped') && needs.changes.outputs.server == 'true' }}
+    if: ${{ always() && needs.changes.result == 'success' && (needs.db-push.result == 'success' || needs.db-push.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && inputs.server) || needs.changes.outputs.server == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: 'read'
@@ -97,7 +113,7 @@ jobs:
   deploy-frontend:
     name: Deploy Frontend to Firebase
     needs: [changes, db-push, deploy-backend]
-    if: ${{ always() && needs.changes.result == 'success' && (needs.db-push.result == 'success' || needs.db-push.result == 'skipped') && needs.changes.outputs.client == 'true' && (needs.deploy-backend.result == 'success' || needs.deploy-backend.result == 'skipped') }}
+    if: ${{ always() && needs.changes.result == 'success' && (needs.db-push.result == 'success' || needs.db-push.result == 'skipped') && (needs.deploy-backend.result == 'success' || needs.deploy-backend.result == 'skipped') && ((github.event_name == 'workflow_dispatch' && inputs.client) || needs.changes.outputs.client == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: 'read'
