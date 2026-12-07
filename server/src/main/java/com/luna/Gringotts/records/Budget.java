@@ -31,6 +31,14 @@ public class Budget {
     @Column
     Integer year;   // null for master budget
 
+    @Column(name = "effective_month")
+    @JsonProperty("effective_month")
+    Integer effectiveMonth; // non-null for master budget
+
+    @Column(name = "effective_year")
+    @JsonProperty("effective_year")
+    Integer effectiveYear;  // non-null for master budget
+
     @Column(name = "is_master", nullable = false)
     @JsonProperty("is_master")
     Boolean isMaster = false;
@@ -65,6 +73,8 @@ public class Budget {
     public String getName() { return name; }
     public Integer getMonth() { return month; }
     public Integer getYear() { return year; }
+    public Integer getEffectiveMonth() { return effectiveMonth; }
+    public Integer getEffectiveYear() { return effectiveYear; }
     public Boolean getIsMaster() { return isMaster; }
     public Double getTotalAmount() { return totalAmount; }
     public Double getEstimatedSavings() { return estimatedSavings; }
@@ -78,6 +88,8 @@ public class Budget {
     public void setName(String name) { this.name = name; }
     public void setMonth(Integer month) { this.month = month; }
     public void setYear(Integer year) { this.year = year; }
+    public void setEffectiveMonth(Integer effectiveMonth) { this.effectiveMonth = effectiveMonth; }
+    public void setEffectiveYear(Integer effectiveYear) { this.effectiveYear = effectiveYear; }
     public void setIsMaster(Boolean isMaster) { this.isMaster = isMaster; }
     public void setTotalAmount(Double totalAmount) { this.totalAmount = totalAmount; }
     public void setEstimatedSavings(Double estimatedSavings) { this.estimatedSavings = estimatedSavings; }

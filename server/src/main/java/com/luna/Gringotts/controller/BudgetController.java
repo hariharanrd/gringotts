@@ -25,7 +25,7 @@ public class BudgetController {
         return ResponseEntity.ok(Map.of("data", budgets, "total_count", budgets.size()));
     }
 
-    /** Get the single master budget */
+    /** Get the currently active master budget */
     @GetMapping("/master")
     public ResponseEntity<Map<String, Object>> getMasterBudget() {
         try {
@@ -34,6 +34,13 @@ public class BudgetController {
         } catch (IllegalStateException e) {
             return ResponseEntity.status(404).body(Map.of("error", e.getMessage()));
         }
+    }
+
+    /** List all master budget templates (newest effective period first) */
+    @GetMapping("/masters")
+    public ResponseEntity<Map<String, Object>> getMasterBudgets() {
+        List<Budget> masters = budgetService.getMasterBudgets();
+        return ResponseEntity.ok(Map.of("data", masters, "total_count", masters.size()));
     }
 
     /** Get the active budget for the current month (or master fallback) */
@@ -130,7 +137,7 @@ public class BudgetController {
             return ResponseEntity.ok(Map.of("data", updated));
         } catch (java.util.NoSuchElementException e) {
             return ResponseEntity.status(404).body(Map.of("error", e.getMessage()));
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalStateException | IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }

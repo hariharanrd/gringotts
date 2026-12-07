@@ -1,5 +1,21 @@
 # 🚀 Release Notes
 
+## [December 7, 2026] Versioned Master Budget Templates (Non-Retroactive)
+
+This release introduces **effective-dated Master Budget templates**, allowing you to create new baseline templates for the current month or upcoming months without altering any past months' budget calculations.
+
+### 📅 Effective-Dated Master Templates
+- **Multiple Master Versions Over Time**: Master templates now carry an **`Effective From` (Month / Year)** start period instead of being limited to a single global template per user.
+- **Period-Accurate Utilization Resolution**: When viewing historical or active budget utilization for any month without a dedicated monthly budget, Gringotts automatically resolves the latest master template effective on or before that month.
+- **Seamless Legacy Backfill**: Existing master budget templates are automatically backfilled to a baseline effective period (`Jan 2000`) so all historical timeline calculations remain intact.
+
+### 🛡️ Historical Immutability & UI Enhancements
+- **Locked Past Masters**: Master templates that are already effective in past months are protected from in-place edits or deletion to preserve historical accuracy.
+- **One-Click "New Master Version"**: Easily spin up a new master template pre-filled with your active master's cap and category allocations, choosing any current or future month as its `Effective From` date.
+- **Upcoming & Previous Master Views**: The **Master Template** view now displays your **Active Master Template**, **Upcoming Master Templates** (editable and deletable before they take effect), and read-only **Previous Master Versions** for full visibility into how your budget baseline evolved.
+
+---
+
 ## [December 3, 2026] Advanced Ledger Filtering: Negated Conditions, Expanded Fields & Nested AND/OR Groups
 
 This release upgrades Gringotts' transaction filtering engine with negation operators, full field coverage across all transaction attributes, and flexible **`AND` / `OR`** boolean logic with **nested condition groups**.

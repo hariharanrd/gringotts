@@ -224,6 +224,8 @@ export interface Budget {
   name: string;
   month?: number;
   year?: number;
+  effective_month?: number;
+  effective_year?: number;
   is_master: boolean;
   total_amount: number;
   estimated_savings: number;

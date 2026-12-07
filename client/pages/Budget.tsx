@@ -311,11 +311,14 @@ const BudgetPage: React.FC = () => {
     const nextYear = new Date().getFullYear();
 
     if (isMaster) {
+      const now = new Date();
       setFormData({
         name: 'Master Budget',
         total_amount: 0,
         estimated_savings: 0,
         is_master: true,
+        effective_month: now.getMonth() + 1,
+        effective_year: now.getFullYear(),
         allocations: []
       });
     } else {
@@ -345,6 +348,34 @@ const BudgetPage: React.FC = () => {
         });
       }
     }
+    setIsEditing(true);
+    setActiveTab('details');
+  };
+
+  const handleNewMasterVersion = (sourceMaster: Budget) => {
+    const now = new Date();
+    const currentMonth = now.getMonth() + 1;
+    const currentYear = now.getFullYear();
+    const sourceIsCurrentMonth =
+      sourceMaster.effective_month === currentMonth && sourceMaster.effective_year === currentYear;
+
+    // Default to next month if a master already starts this month; otherwise current month
+    const defaultMonth = sourceIsCurrentMonth ? (currentMonth % 12) + 1 : currentMonth;
+    const defaultYear = sourceIsCurrentMonth && defaultMonth === 1 ? currentYear + 1 : currentYear;
+
+    setFormData({
+      name: `${sourceMaster.name} (${new Date(defaultYear, defaultMonth - 1).toLocaleString('default', { month: 'short' })} ${defaultYear})`,
+      total_amount: sourceMaster.total_amount,
+      estimated_savings: sourceMaster.estimated_savings,
+      is_master: true,
+      effective_month: defaultMonth,
+      effective_year: defaultYear,
+      notes: sourceMaster.notes,
+      allocations: sourceMaster.allocations?.map(a => ({
+        category: a.category,
+        allocated_amount: a.allocated_amount
+      })) || []
+    });
     setIsEditing(true);
     setActiveTab('details');
   };
@@ -393,7 +424,12 @@ const BudgetPage: React.FC = () => {
   };
 
   const handleSave = async () => {
-    if (!formData.is_master && isPastMonth(formData.month, formData.year)) {
+    if (formData.is_master) {
+      if (isPastMonth(formData.effective_month, formData.effective_year)) {
+        showToast('Master template effective date cannot be in a past month', 'error');
+        return;
+      }
+    } else if (isPastMonth(formData.month, formData.year)) {
       showToast('Cannot create or edit budgets for past months', 'error');
       return;
     }
@@ -453,9 +489,41 @@ const BudgetPage: React.FC = () => {
     ? null
     : timelineData[activeKey] || null;
 
-  const masterBudget = useMemo(() => {
-    return budgets.find(b => b.is_master) || null;
+  const { masterBudget, upcomingMasters, pastMasters } = useMemo(() => {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1;
+
+    const allMasters = budgets
+      .filter(b => b.is_master)
+      .sort((a, b) => {
+        const ay = a.effective_year || 0;
+        const by = b.effective_year || 0;
+        if (by !== ay) return by - ay;
+        return (b.effective_month || 0) - (a.effective_month || 0);
+      });
+
+    const effectiveNowOrPast = allMasters.filter(m => {
+      const y = m.effective_year ?? 0;
+      const mo = m.effective_month ?? 0;
+      return y < currentYear || (y === currentYear && mo <= currentMonth);
+    });
+
+    const active = effectiveNowOrPast[0] || allMasters[0] || null;
+    const upcoming = allMasters.filter(m => {
+      const y = m.effective_year ?? 0;
+      const mo = m.effective_month ?? 0;
+      return y > currentYear || (y === currentYear && mo > currentMonth);
+    });
+    const past = effectiveNowOrPast.filter(m => active && m.id !== active.id);
+
+    return { masterBudget: active, upcomingMasters: upcoming, pastMasters: past };
   }, [budgets]);
+
+  const formatEffectivePeriod = (month?: number, year?: number) => {
+    if (!month || !year) return 'Baseline';
+    return new Date(year, month - 1, 1).toLocaleString('default', { month: 'short', year: 'numeric' });
+  };
 
   const upcomingBudgets = useMemo(() => {
     const now = new Date();
@@ -681,7 +749,53 @@ const BudgetPage: React.FC = () => {
                       />
                     </div>
 
-                    {!formData.is_master && (
+                    {formData.is_master ? (
+                      <>
+                        <div className="space-y-2">
+                          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">Effective From (Month)</label>
+                          <select
+                            value={formData.effective_month || new Date().getMonth() + 1}
+                            onChange={e => setFormData({ ...formData, effective_month: parseInt(e.target.value) })}
+                            className="w-full bg-slate-100/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl px-5 py-3 text-slate-900 dark:text-white"
+                          >
+                            {Array.from({ length: 12 }, (_, i) => i + 1)
+                              .filter(m => {
+                                const currentYear = new Date().getFullYear();
+                                const currentMonth = new Date().getMonth() + 1;
+                                if ((formData.effective_year || currentYear) <= currentYear) {
+                                  return m >= currentMonth;
+                                }
+                                return true;
+                              })
+                              .map(m => (
+                                <option key={m} value={m}>{new Date(2000, m - 1).toLocaleString('default', { month: 'long' })}</option>
+                              ))}
+                          </select>
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">Effective From (Year)</label>
+                          <select
+                            value={formData.effective_year || new Date().getFullYear()}
+                            onChange={e => {
+                              const nextYear = parseInt(e.target.value);
+                              const now = new Date();
+                              const currentYear = now.getFullYear();
+                              const currentMonth = now.getMonth() + 1;
+                              const adjustedMonth =
+                                nextYear === currentYear && (formData.effective_month || currentMonth) < currentMonth
+                                  ? currentMonth
+                                  : formData.effective_month;
+                              setFormData({ ...formData, effective_year: nextYear, effective_month: adjustedMonth });
+                            }}
+                            className="w-full bg-slate-100/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl px-5 py-3 text-slate-900 dark:text-white"
+                          >
+                            {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() + i).map(yr => (
+                              <option key={yr} value={yr}>{yr}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </>
+                    ) : (
                       <>
                         <div className="space-y-2">
                           <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">Month</label>
@@ -844,17 +958,28 @@ const BudgetPage: React.FC = () => {
           ) : showMasterOnly ? (
             /* Master Template Detail Dashboard */
             masterBudget ? (
-              <div className="glass-card rounded-3xl p-6 sm:p-8 border-slate-200/50 dark:border-slate-800/50 shadow-2xl relative overflow-hidden animate-in fade-in slide-in-from-right-4 duration-500">
+              <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
+              <div className="glass-card rounded-3xl p-6 sm:p-8 border-slate-200/50 dark:border-slate-800/50 shadow-2xl relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/5 rounded-full blur-3xl -mr-32 -mt-32" />
                 <div className="relative flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-8">
                   <div>
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
-                      Master Budget Template
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+                        Active Master Template
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/50 dark:border-slate-700/50">
+                        Effective from {formatEffectivePeriod(masterBudget.effective_month, masterBudget.effective_year)}
+                      </span>
+                      {isPastMonth(masterBudget.effective_month, masterBudget.effective_year) && (
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                          Locked for past months
+                        </span>
+                      )}
+                    </div>
                     <h2 className="text-3xl font-black text-slate-900 dark:text-white mt-2">{masterBudget.name}</h2>
                     {masterBudget.notes && <p className="text-slate-500 dark:text-slate-400 max-w-lg mt-2.5 italic">“{masterBudget.notes}”</p>}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       onClick={() => handleClone(masterBudget)}
                       className="flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-650 dark:text-slate-300 hover:shadow-lg transition-all"
@@ -863,12 +988,21 @@ const BudgetPage: React.FC = () => {
                       Clone to Month
                     </button>
                     <button
-                      onClick={() => handleEdit(masterBudget)}
+                      onClick={() => handleNewMasterVersion(masterBudget)}
                       className="flex items-center justify-center gap-2 px-4 py-2 bg-cyan-500 text-white rounded-xl shadow-lg shadow-cyan-500/20 hover:bg-cyan-600 transition-all font-semibold text-xs"
                     >
-                      <Edit2 className="w-4 h-4" />
-                      Edit Template
+                      <Plus className="w-4 h-4" />
+                      New Master Version
                     </button>
+                    {!isPastMonth(masterBudget.effective_month, masterBudget.effective_year) && (
+                      <button
+                        onClick={() => handleEdit(masterBudget)}
+                        className="flex items-center justify-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-650 dark:text-slate-300 hover:shadow-lg transition-all"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                        Edit Template
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -914,11 +1048,79 @@ const BudgetPage: React.FC = () => {
                     ))}
                     {(masterBudget.allocations?.length || 0) === 0 && (
                       <div className="md:col-span-2 py-8 text-center text-slate-400 border border-dashed border-slate-100 dark:border-slate-800 rounded-3xl">
-                        No allocations defined in this template. Click "Edit Template" to add splits.
+                        No allocations defined in this template. Click "New Master Version" or "Edit Template" to add splits.
                       </div>
                     )}
                   </div>
                 </div>
+              </div>
+
+              {upcomingMasters.length > 0 && (
+                <div className="glass-card rounded-3xl p-6 border-cyan-500/20 shadow-xl space-y-4">
+                  <h3 className="text-xs font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-widest">
+                    Upcoming Master Templates ({upcomingMasters.length})
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {upcomingMasters.map(m => (
+                      <div key={m.id} className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between gap-4">
+                        <div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+                              From {formatEffectivePeriod(m.effective_month, m.effective_year)}
+                            </span>
+                          </div>
+                          <p className="font-bold text-slate-900 dark:text-white text-sm">{m.name}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Cap: ₹{(m.total_amount || 0).toLocaleString()} • {m.allocations?.length || 0} categories
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleEdit(m)}
+                            className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-cyan-500 transition-colors"
+                            title="Edit upcoming master"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          {m.id && (
+                            <button
+                              onClick={() => handleDelete(m.id!)}
+                              className="p-2 rounded-xl bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition-colors"
+                              title="Delete upcoming master"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {pastMasters.length > 0 && (
+                <div className="glass-card rounded-3xl p-6 border-slate-200/50 dark:border-slate-800/50 space-y-4">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                    Previous Master Versions ({pastMasters.length})
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {pastMasters.map(m => (
+                      <div key={m.id} className="p-4 rounded-2xl bg-slate-50/40 dark:bg-slate-900/30 border border-slate-200/40 dark:border-slate-800/60 flex items-center justify-between gap-4">
+                        <div>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                            Effective from {formatEffectivePeriod(m.effective_month, m.effective_year)}
+                          </span>
+                          <p className="font-bold text-slate-800 dark:text-slate-200 text-sm mt-1">{m.name}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Cap: ₹{(m.total_amount || 0).toLocaleString()} • Savings: ₹{(m.estimated_savings || 0).toLocaleString()} • {m.allocations?.length || 0} categories
+                          </p>
+                        </div>
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Read-only</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               </div>
             ) : (
               /* If no master budget is configured at all */
