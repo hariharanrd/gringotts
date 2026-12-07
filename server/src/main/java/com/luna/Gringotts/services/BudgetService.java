@@ -35,9 +35,24 @@ public class BudgetService {
 
     // ── Read ──────────────────────────────────────────────────────────────────
 
+    private Optional<Budget> resolveMasterForPeriod(User user, int month, int year) {
+        return budgetRepository.findMastersEffectiveUpToPeriod(user, month, year)
+                .stream()
+                .findFirst();
+    }
+
     public Budget getMasterBudget() {
-        return budgetRepository.findByIsMasterTrueAndUser(iamService.getCurrentUser())
+        User user = iamService.getCurrentUser();
+        LocalDateTime now = LocalDateTime.now();
+        return resolveMasterForPeriod(user, now.getMonthValue(), now.getYear())
+                .or(() -> budgetRepository.findAllByIsMasterTrueAndUserOrderByEffectiveYearDescEffectiveMonthDesc(user)
+                        .stream().findFirst())
                 .orElseThrow(() -> new IllegalStateException("No master budget found"));
+    }
+
+    public List<Budget> getMasterBudgets() {
+        return budgetRepository.findAllByIsMasterTrueAndUserOrderByEffectiveYearDescEffectiveMonthDesc(
+                iamService.getCurrentUser());
     }
 
     public List<Budget> getMonthlyBudgets() {
@@ -46,7 +61,7 @@ public class BudgetService {
 
     public List<Budget> getAllBudgets() {
         List<Budget> all = new ArrayList<>();
-        budgetRepository.findByIsMasterTrueAndUser(iamService.getCurrentUser()).ifPresent(all::add);
+        all.addAll(getMasterBudgets());
         all.addAll(getMonthlyBudgets());
         return all;
     }
@@ -57,12 +72,12 @@ public class BudgetService {
     }
 
     /** Returns the monthly budget for the current month/year.
-     *  Falls back to the master budget if no monthly version exists. */
+     *  Falls back to the effective master budget if no monthly version exists. */
     public Budget getActiveBudget() {
         User user = iamService.getCurrentUser();
         LocalDateTime now = LocalDateTime.now();
-        return budgetRepository.findByMonthAndYearAndUser(now.getMonthValue(), now.getYear(), user)
-                .orElseGet(() -> budgetRepository.findByIsMasterTrueAndUser(user).orElse(null));
+        return budgetRepository.findByIsMasterFalseAndMonthAndYearAndUser(now.getMonthValue(), now.getYear(), user)
+                .orElseGet(() -> resolveMasterForPeriod(user, now.getMonthValue(), now.getYear()).orElse(null));
     }
 
     // ── Create ────────────────────────────────────────────────────────────────
@@ -73,9 +88,24 @@ public class BudgetService {
         budget.setUser(user);
 
         if (Boolean.TRUE.equals(budget.getIsMaster())) {
-            if (budgetRepository.findByIsMasterTrueAndUser(user).isPresent()) {
-                throw new IllegalStateException("A master budget already exists");
+            LocalDateTime now = LocalDateTime.now();
+            if (budget.getEffectiveMonth() == null || budget.getEffectiveYear() == null) {
+                budget.setEffectiveMonth(now.getMonthValue());
+                budget.setEffectiveYear(now.getYear());
             }
+            if (budget.getEffectiveMonth() < 1 || budget.getEffectiveMonth() > 12) {
+                throw new IllegalArgumentException("Effective month must be between 1 and 12");
+            }
+            if (isPastMonth(budget.getEffectiveMonth(), budget.getEffectiveYear())) {
+                throw new IllegalArgumentException("Cannot create a master budget effective for a past month");
+            }
+            if (budgetRepository.findByIsMasterTrueAndEffectiveMonthAndEffectiveYearAndUser(
+                    budget.getEffectiveMonth(), budget.getEffectiveYear(), user).isPresent()) {
+                throw new IllegalStateException("A master budget effective from "
+                        + budget.getEffectiveMonth() + "/" + budget.getEffectiveYear() + " already exists");
+            }
+            budget.setMonth(null);
+            budget.setYear(null);
         } else {
             if (budget.getMonth() == null || budget.getYear() == null) {
                 throw new IllegalArgumentException("Non-master budgets must specify month and year");
@@ -83,6 +113,8 @@ public class BudgetService {
             if (isPastMonth(budget.getMonth(), budget.getYear())) {
                 throw new IllegalArgumentException("Cannot create a budget for a past month");
             }
+            budget.setEffectiveMonth(null);
+            budget.setEffectiveYear(null);
         }
 
         double totalAllocated = 0.0;
@@ -117,7 +149,7 @@ public class BudgetService {
         if (isPastMonth(month, year)) {
             throw new IllegalArgumentException("Cannot create a budget version for a past month");
         }
-        if (budgetRepository.findByMonthAndYearAndUser(month, year, user).isPresent()) {
+        if (budgetRepository.findByIsMasterFalseAndMonthAndYearAndUser(month, year, user).isPresent()) {
             throw new IllegalStateException("A budget for " + month + "/" + year + " already exists");
         }
         Budget source = getBudgetById(sourceBudgetId);
@@ -148,7 +180,29 @@ public class BudgetService {
     public Budget updateBudget(Long id, Budget incoming) {
         Budget existing = getBudgetById(id);
 
-        if (!Boolean.TRUE.equals(existing.getIsMaster())) {
+        if (Boolean.TRUE.equals(existing.getIsMaster())) {
+            if (isPastMonth(existing.getEffectiveMonth(), existing.getEffectiveYear())) {
+                throw new IllegalArgumentException(
+                        "Cannot edit a master budget that is already effective in past months. Create a new master template for current or future months instead.");
+            }
+            if (incoming.getEffectiveMonth() != null && incoming.getEffectiveYear() != null) {
+                if (incoming.getEffectiveMonth() < 1 || incoming.getEffectiveMonth() > 12) {
+                    throw new IllegalArgumentException("Effective month must be between 1 and 12");
+                }
+                if (isPastMonth(incoming.getEffectiveMonth(), incoming.getEffectiveYear())) {
+                    throw new IllegalArgumentException("Cannot move a master budget to a past month");
+                }
+                boolean periodChanged = !incoming.getEffectiveMonth().equals(existing.getEffectiveMonth())
+                        || !incoming.getEffectiveYear().equals(existing.getEffectiveYear());
+                if (periodChanged && budgetRepository.findByIsMasterTrueAndEffectiveMonthAndEffectiveYearAndUser(
+                        incoming.getEffectiveMonth(), incoming.getEffectiveYear(), existing.getUser()).isPresent()) {
+                    throw new IllegalStateException("A master budget effective from "
+                            + incoming.getEffectiveMonth() + "/" + incoming.getEffectiveYear() + " already exists");
+                }
+                existing.setEffectiveMonth(incoming.getEffectiveMonth());
+                existing.setEffectiveYear(incoming.getEffectiveYear());
+            }
+        } else {
             if (isPastMonth(existing.getMonth(), existing.getYear())) {
                 throw new IllegalArgumentException("Cannot update a budget for a past month");
             }
@@ -222,7 +276,9 @@ public class BudgetService {
     public void deleteBudget(Long id) {
         Budget budget = getBudgetById(id);
         if (Boolean.TRUE.equals(budget.getIsMaster())) {
-            throw new IllegalStateException("Cannot delete the master budget");
+            if (isPastMonth(budget.getEffectiveMonth(), budget.getEffectiveYear())) {
+                throw new IllegalStateException("Cannot delete a master budget that is already effective in past months");
+            }
         }
         budgetRepository.deleteById(id);
     }
@@ -244,11 +300,11 @@ public class BudgetService {
 
     public Map<String, Object> getHistoricalUtilization(int month, int year) {
         User user = iamService.getCurrentUser();
-        Optional<Budget> monthlyBudget = budgetRepository.findByMonthAndYearAndUser(month, year, user);
+        Optional<Budget> monthlyBudget = budgetRepository.findByIsMasterFalseAndMonthAndYearAndUser(month, year, user);
         if (monthlyBudget.isPresent()) {
             return computeUtilization(monthlyBudget.get(), month, year);
         }
-        Optional<Budget> masterBudget = budgetRepository.findByIsMasterTrueAndUser(user);
+        Optional<Budget> masterBudget = resolveMasterForPeriod(user, month, year);
         if (masterBudget.isPresent()) {
             return computeUtilization(masterBudget.get(), month, year);
         }
